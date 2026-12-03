@@ -1,0 +1,28 @@
+services:
+  lunatv-fusion:
+    build:
+      context: .
+      args:
+        IPTV_TAG: "5.5.0"
+    container_name: lunatv-fusion
+    restart: unless-stopped
+    depends_on:
+      - kvrocks
+    ports:
+      - "8080:8080"
+    environment:
+      USERNAME: ${USERNAME:-admin}
+      PASSWORD: ${PASSWORD:-747474}
+      NEXT_PUBLIC_STORAGE_TYPE: kvrocks
+      KVROCKS_URL: redis://kvrocks:6666
+      NEXT_PUBLIC_SITE_NAME: ${NEXT_PUBLIC_SITE_NAME:-LunaTV}
+      IPTV_PASS: ${IPTV_PASS:-}
+    volumes:
+      - ./iptv-data:/iptv/data
+
+  kvrocks:
+    image: apache/kvrocks:latest
+    container_name: lunatv-kvrocks
+    restart: unless-stopped
+    volumes:
+      - ./kvrocks-data:/var/lib/kvrocks

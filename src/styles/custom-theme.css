@@ -1,0 +1,307 @@
+/*
+ * Apple TV+ Cinematic Frosted-Glass Theme Layer for MoonTechLab/LunaTV
+ * -------------------------------------------------------------------
+ * Isolated skin overrides loaded after globals.css so upstream LunaTV
+ * updates can be merged with near-zero conflicts while preserving 100%
+ * of original features.
+ */
+
+:root {
+  --apple-bg-light: #f5f5f7;
+  --apple-bg-dark: #09090b;
+  --apple-glass-light: rgba(255, 255, 255, 0.78);
+  --apple-glass-dark: rgba(18, 18, 23, 0.74);
+  --apple-panel-light: rgba(255, 255, 255, 0.88);
+  --apple-panel-dark: rgba(22, 22, 28, 0.84);
+  --apple-border-light: rgba(0, 0, 0, 0.08);
+  --apple-border-dark: rgba(255, 255, 255, 0.09);
+  --apple-blue: #0071e3;
+  --apple-blue-dark: #0a84ff;
+  --apple-blue-hover: #409cff;
+}
+
+/* ---- Cinema Canvas & Typography ---- */
+html:not(.dark) {
+  background-color: #f5f5f7 !important;
+}
+
+html.dark {
+  background-color: #09090b !important;
+}
+
+html:not(.dark) body {
+  color: #1d1d1f !important;
+  min-height: 100%;
+  height: auto !important;
+  background:
+    radial-gradient(85% 45% at 50% -10%, rgba(0, 113, 227, 0.08), transparent 68%),
+    linear-gradient(180deg, #f5f5f7 0%, #ededf2 100%) !important;
+  background-attachment: fixed !important;
+}
+
+html.dark body {
+  color: #f5f5f7 !important;
+  min-height: 100%;
+  height: auto !important;
+  background:
+    radial-gradient(85% 48% at 50% -12%, rgba(10, 132, 255, 0.14), rgba(139, 92, 246, 0.05) 44%, transparent 74%),
+    linear-gradient(180deg, #09090b 0%, #101014 100%) !important;
+  background-attachment: fixed !important;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.015em;
+}
+
+/* ---- Frosted Glass Sidebar, Mobile Header & Bottom Nav ---- */
+aside[data-sidebar] {
+  background-color: var(--apple-glass-light) !important;
+  border-right-color: var(--apple-border-light) !important;
+  backdrop-filter: saturate(180%) blur(24px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(24px) !important;
+  box-shadow: 4px 0 24px -16px rgba(0, 0, 0, 0.08) !important;
+}
+
+html.dark aside[data-sidebar] {
+  background-color: var(--apple-glass-dark) !important;
+  border-right-color: var(--apple-border-dark) !important;
+  box-shadow: 6px 0 32px -18px rgba(0, 0, 0, 0.8) !important;
+}
+
+header.md\:hidden,
+nav.md\:hidden {
+  background-color: var(--apple-glass-light) !important;
+  border-color: var(--apple-border-light) !important;
+  backdrop-filter: saturate(180%) blur(24px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(24px) !important;
+}
+
+html.dark header.md\:hidden,
+html.dark nav.md\:hidden {
+  background-color: var(--apple-glass-dark) !important;
+  border-color: var(--apple-border-dark) !important;
+}
+
+/* ---- Brand Wordmark (Pearlescent Cinema Gradient) ---- */
+aside[data-sidebar] a[href='/'] span,
+header.md\:hidden a[href='/'] {
+  background: linear-gradient(135deg, #1d1d1f 0%, #3a3a44 58%, #0071e3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent !important;
+  letter-spacing: -0.03em;
+}
+
+html.dark aside[data-sidebar] a[href='/'] span,
+html.dark header.md\:hidden a[href='/'] {
+  background: linear-gradient(135deg, #ffffff 0%, #dbeafe 55%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 16px rgba(10, 132, 255, 0.25));
+}
+
+/* ---- Sidebar Active & Hover Pills (Apple Blue Accent) ---- */
+aside[data-sidebar] a[data-active='true'] {
+  background: rgba(0, 113, 227, 0.11) !important;
+  color: var(--apple-blue) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.16);
+}
+
+html.dark aside[data-sidebar] a[data-active='true'] {
+  background: rgba(10, 132, 255, 0.16) !important;
+  color: #60a5fa !important;
+  box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.28);
+}
+
+aside[data-sidebar] a[data-active='true'] svg {
+  color: var(--apple-blue) !important;
+}
+
+html.dark aside[data-sidebar] a[data-active='true'] svg {
+  color: #60a5fa !important;
+}
+
+aside[data-sidebar] a:not([data-active='true']) {
+  border-radius: 12px !important;
+}
+
+aside[data-sidebar] a:not([data-active='true']):hover {
+  background: rgba(0, 0, 0, 0.045) !important;
+  color: var(--apple-blue) !important;
+}
+
+html.dark aside[data-sidebar] a:not([data-active='true']):hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #93c5fd !important;
+}
+
+aside[data-sidebar] a:not([data-active='true']):hover svg {
+  color: currentColor !important;
+}
+
+/* ---- Cinema Poster Cards & Smooth Hover Lift ---- */
+.video-card-hover {
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.video-card-hover:hover {
+  transform: translateY(-4px) scale(1.025) !important;
+}
+
+.video-card-hover .aspect-\[2\/3\] {
+  border-radius: 14px !important;
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--apple-border-light);
+  transition: box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.dark .video-card-hover .aspect-\[2\/3\] {
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--apple-border-dark);
+}
+
+.video-card-hover:hover .aspect-\[2\/3\] {
+  box-shadow: 0 22px 42px -16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(10, 132, 255, 0.4);
+}
+
+/* ---- Capsule Switch (Segmented Control) ---- */
+.bg-gray-300\/80.dark\:bg-gray-700.rounded-full {
+  background-color: rgba(120, 120, 132, 0.18) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--apple-border-light);
+}
+
+html.dark .bg-gray-300\/80.dark\:bg-gray-700.rounded-full {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--apple-border-dark);
+}
+
+/* ---- Frosted Modals, UserMenu & Dropdown Panels ---- */
+div.fixed.z-\[1001\] {
+  background-color: var(--apple-panel-light) !important;
+  backdrop-filter: saturate(180%) blur(28px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(28px) !important;
+  border: 1px solid var(--apple-border-light) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.25) !important;
+}
+
+html.dark div.fixed.z-\[1001\] {
+  background-color: var(--apple-panel-dark) !important;
+  border-color: var(--apple-border-dark) !important;
+  box-shadow: 0 28px 70px -18px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+/* ---- Inputs & Search Bars ---- */
+input[type='text'],
+input[type='search'],
+input[type='password'],
+input[type='url'],
+select,
+textarea {
+  border-radius: 12px !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--apple-blue-dark) !important;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.22) !important;
+}
+
+/* ---- Unified Apple Cinema Blue Accent Overrides ---- */
+.bg-green-600,
+.hover\:bg-green-700:hover {
+  background-color: var(--apple-blue) !important;
+}
+
+html.dark .bg-green-600 {
+  background-color: var(--apple-blue-dark) !important;
+}
+
+.peer:checked ~ .peer-checked\:bg-green-500,
+.bg-green-500 {
+  background-color: var(--apple-blue-dark) !important;
+}
+
+/* Keep explicit online status dots green */
+.rounded-full.w-2.h-2.bg-green-400,
+.rounded-full.w-2.h-2.bg-green-500,
+.fusion-status-online {
+  background-color: #30d158 !important;
+}
+
+/* Live channel active card & group tab indicator */
+.bg-green-100.dark\:bg-green-900\/30 {
+  background-color: rgba(0, 113, 227, 0.12) !important;
+  border-color: rgba(0, 113, 227, 0.35) !important;
+}
+
+html.dark .bg-green-100.dark\:bg-green-900\/30 {
+  background-color: rgba(10, 132, 255, 0.16) !important;
+  border-color: rgba(10, 132, 255, 0.4) !important;
+}
+
+.text-green-500.dark\:text-green-400,
+.text-green-600:not(.fusion-brand-ignore),
+.text-green-700,
+.hover\:text-green-600:hover,
+.group:hover .group-hover\:text-green-600 {
+  color: var(--apple-blue) !important;
+}
+
+html.dark .text-green-500.dark\:text-green-400,
+html.dark .dark\:text-green-400,
+html.dark .dark\:hover\:text-green-400:hover,
+html.dark .group:hover .dark\:group-hover\:text-green-400 {
+  color: #60a5fa !important;
+}
+
+.bg-green-50,
+.bg-green-500\/10,
+.bg-green-500\/20 {
+  background-color: rgba(0, 113, 227, 0.1) !important;
+}
+
+html.dark .dark\:bg-green-900\/20,
+html.dark .dark\:bg-green-500\/20 {
+  background-color: rgba(10, 132, 255, 0.14) !important;
+}
+
+.border-green-500,
+.border-green-500\/30 {
+  border-color: rgba(10, 132, 255, 0.35) !important;
+}
+
+/* ---- Admin Tables Responsive Scroll ---- */
+div:has(> table) {
+  overflow-x: auto !important;
+}
+
+/* ---- Player Cinema Framing ---- */
+.art-video-player,
+div[data-media-provider] {
+  border-radius: 16px !important;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -22px rgba(0, 0, 0, 0.72), 0 0 0 1px var(--apple-border-dark);
+}
+
+/* ---- Accessibility: Reduced Motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .video-card-hover,
+  .video-card-hover .aspect-\[2\/3\] {
+    transition: none !important;
+    transform: none !important;
+  }
+}

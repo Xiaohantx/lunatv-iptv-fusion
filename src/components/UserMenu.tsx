@@ -22,6 +22,7 @@ import { CURRENT_VERSION } from '@/lib/version';
 import { checkForUpdates, UpdateStatus } from '@/lib/version_check';
 
 import { VersionPanel } from './VersionPanel';
+import { IptvBridgeSection } from './custom/IptvBridgeSection';
 
 interface AuthInfo {
   username?: string;
@@ -960,6 +961,14 @@ export const UserMenu: React.FC = () => {
                 </div>
               </label>
             </div>
+
+            <IptvBridgeSection
+              canManage={
+                authInfo?.role === 'owner' ||
+                authInfo?.role === 'admin' ||
+                storageType === 'localstorage'
+              }
+            />
           </div>
 
           {/* 底部说明 */}

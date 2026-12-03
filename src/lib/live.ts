@@ -32,7 +32,7 @@ export function deleteCachedLiveChannels(key: string) {
 }
 
 export async function getCachedLiveChannels(key: string): Promise<LiveChannels | null> {
-  if (!cachedLiveChannels[key]) {
+  if (!cachedLiveChannels[key] || cachedLiveChannels[key].channels.length === 0) {
     const config = await getConfig();
     const liveInfo = config.LiveConfig?.find(live => live.key === key);
     if (!liveInfo) {
@@ -69,6 +69,9 @@ export async function refreshLiveChannels(liveInfo: {
   });
   const data = await response.text();
   const result = parseM3U(liveInfo.key, data);
+  if (result.channels.length === 0) {
+    return 0;
+  }
   const epgUrl = liveInfo.epg || result.tvgUrl;
   const epgs = await parseEpg(epgUrl, liveInfo.ua || defaultUA, result.channels.map(channel => channel.tvgId).filter(tvgId => tvgId));
   cachedLiveChannels[liveInfo.key] = {
@@ -270,7 +273,14 @@ function parseM3U(sourceKey: string, m3uContent: string): {
     }
   }
 
-  return { tvgUrl, channels };
+  // 将非直播流分组（如「公告」MP4 教程）排到最后，避免 /live 首屏默认命中不支持的 MP4 提示
+  const normalChannels = channels.filter(
+    (c) => c.group !== '公告' && !/\.mp4(\?|$)/i.test(c.url)
+  );
+  const noticeChannels = channels.filter(
+    (c) => c.group === '公告' || /\.mp4(\?|$)/i.test(c.url)
+  );
+  return { tvgUrl, channels: [...normalChannels, ...noticeChannels] };
 }
 
 // utils/urlResolver.js

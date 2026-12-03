@@ -1,59 +1,50 @@
-# ---- 第 1 阶段：安装依赖 ----
-FROM node:20-alpine AS deps
+# All-in-One MoonTechLab/LunaTV (Apple TV+ Frosted UI) + akiralereal/iptv Fusion Image
+ARG IPTV_TAG=5.5.0
 
-# 启用 corepack 并激活 pnpm（Node20 默认提供 corepack）
+# ---- Stage 1: Install LunaTV dependencies ----
+FROM node:20-alpine AS lunatv-deps
 RUN corepack enable && corepack prepare pnpm@latest --activate
-
 WORKDIR /app
 
-# 仅复制依赖清单，提高构建缓存利用率
 COPY package.json pnpm-lock.yaml ./
-
-# 安装所有依赖（含 devDependencies，后续会裁剪）
 RUN pnpm install --frozen-lockfile
 
-# ---- 第 2 阶段：构建项目 ----
-FROM node:20-alpine AS builder
+# ---- Stage 2: Build LunaTV standalone ----
+FROM node:20-alpine AS lunatv-builder
 RUN corepack enable && corepack prepare pnpm@latest --activate
 WORKDIR /app
 
-# 复制依赖
-COPY --from=deps /app/node_modules ./node_modules
-# 复制全部源代码
+COPY --from=lunatv-deps /app/node_modules ./node_modules
 COPY . .
 
-# 在构建阶段也显式设置 DOCKER_ENV，
 ENV DOCKER_ENV=true
-
-# 生成生产构建
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm run build
 
-# ---- 第 3 阶段：生成运行时镜像 ----
-FROM node:20-alpine AS runner
+# ---- Stage 3: Combine with official akiralereal/iptv runtime ----
+FROM akiralereal/iptv:${IPTV_TAG} AS runner
 
-# 创建非 root 用户
-RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
+RUN apk add --no-cache nginx \
+    && mkdir -p /app/lunatv /app/fusion /run/nginx /var/lib/nginx/tmp
 
-WORKDIR /app
 ENV NODE_ENV=production
-ENV HOSTNAME=0.0.0.0
-ENV PORT=3000
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV DOCKER_ENV=true
+ENV PORT=8080
+ENV mdataDir=/iptv/data
 
-# 从构建器中复制 standalone 输出
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-# 从构建器中复制 scripts 目录
-COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
-# 从构建器中复制 start.js
-COPY --from=builder --chown=nextjs:nodejs /app/start.js ./start.js
-# 从构建器中复制 public 和 .next/static 目录
-COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=lunatv-builder /app/.next/standalone /app/lunatv/
+COPY --from=lunatv-builder /app/scripts /app/lunatv/scripts
+COPY --from=lunatv-builder /app/start.js /app/lunatv/start.js
+COPY --from=lunatv-builder /app/public /app/lunatv/public
+COPY --from=lunatv-builder /app/.next/static /app/lunatv/.next/static
 
-# 切换到非特权用户
-USER nextjs
+COPY fusion/default-sources.json /app/fusion/default-sources.json
+COPY fusion/nginx.conf /etc/nginx/nginx.conf
+COPY fusion/entrypoint.sh /app/fusion/entrypoint.sh
+RUN chmod +x /app/fusion/entrypoint.sh
 
-EXPOSE 3000
+EXPOSE 8080
+VOLUME ["/iptv/data"]
 
-# 使用自定义启动脚本，先预加载配置再启动服务器
-CMD ["node", "start.js"] 
+ENTRYPOINT ["/sbin/tini", "--", "/app/fusion/entrypoint.sh"]

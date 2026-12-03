@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, no-console, @typescript-eslint/no-non-null-assertion */
 
 import { db } from '@/lib/db';
+import { applyFusionDefaults } from '@/lib/fusion-defaults';
 
 import { AdminConfig } from './admin.types';
 
@@ -292,6 +293,8 @@ async function getInitConfig(configFile: string, subConfig: {
       disabled: false,
     });
   });
+
+  applyFusionDefaults(adminConfig);
 
   return adminConfig;
 }

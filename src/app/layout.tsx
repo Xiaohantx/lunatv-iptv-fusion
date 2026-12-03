@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 
 import './globals.css';
+import '@/styles/custom-theme.css';
 
 import { getConfig } from '@/lib/config';
 
