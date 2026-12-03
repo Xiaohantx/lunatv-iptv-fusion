@@ -25,8 +25,24 @@ fi
 
 export IPTV_PORT="$IPTV_PORT"
 export IPTV_INTERNAL_URL="${IPTV_INTERNAL_URL:-http://127.0.0.1:${IPTV_PORT}}"
-export NEXT_PUBLIC_STORAGE_TYPE="${NEXT_PUBLIC_STORAGE_TYPE:-localstorage}"
 export NEXT_PUBLIC_SITE_NAME="${NEXT_PUBLIC_SITE_NAME:-LunaTV}"
+
+USE_EMBEDDED_REDIS=0
+if [ "${EMBEDDED_REDIS:-1}" != "0" ] && [ "${EMBEDDED_REDIS:-1}" != "false" ]; then
+  if [ -z "${NEXT_PUBLIC_STORAGE_TYPE:-}" ] && [ -z "${KVROCKS_URL:-}" ] && [ -z "${REDIS_URL:-}" ] && [ -z "${UPSTASH_URL:-}" ]; then
+    USE_EMBEDDED_REDIS=1
+  elif [ "${NEXT_PUBLIC_STORAGE_TYPE:-}" = "redis" ] && [ -z "${REDIS_URL:-}" ]; then
+    USE_EMBEDDED_REDIS=1
+  fi
+fi
+
+if [ "$USE_EMBEDDED_REDIS" = "1" ]; then
+  export NEXT_PUBLIC_STORAGE_TYPE="redis"
+  export REDIS_URL="redis://127.0.0.1:6379"
+  export USERNAME="${USERNAME:-admin}"
+else
+  export NEXT_PUBLIC_STORAGE_TYPE="${NEXT_PUBLIC_STORAGE_TYPE:-localstorage}"
+fi
 
 mkdir -p /etc/nginx/http.d /run/nginx /var/lib/nginx/tmp
 
@@ -263,6 +279,7 @@ EOF
 
 nginx -t
 
+REDIS_PID=""
 IPTV_PID=""
 LUNATV_PID=""
 NGINX_PID=""
@@ -274,9 +291,49 @@ cleanup() {
       kill -TERM "$pid" 2>/dev/null || true
     fi
   done
+  sleep 1
+  if [ -n "$REDIS_PID" ] && kill -0 "$REDIS_PID" 2>/dev/null; then
+    kill -TERM "$REDIS_PID" 2>/dev/null || true
+  fi
   wait 2>/dev/null || true
 }
 trap cleanup TERM INT
+
+if [ "$USE_EMBEDDED_REDIS" = "1" ]; then
+  REDIS_DIR="${mdataDir}/redis"
+  mkdir -p "$REDIS_DIR"
+  echo "[fusion] Starting embedded Redis on 127.0.0.1:6379 (dir: ${REDIS_DIR})..."
+  redis-server \
+    --bind 127.0.0.1 \
+    --port 6379 \
+    --dir "$REDIS_DIR" \
+    --appendonly yes \
+    --appendfsync everysec \
+    --save "" \
+    --maxmemory 64mb \
+    --maxmemory-policy noeviction \
+    --daemonize no &
+  REDIS_PID=$!
+
+  r=0
+  while [ "$r" -lt 20 ]; do
+    if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
+      break
+    fi
+    if ! kill -0 "$REDIS_PID" 2>/dev/null; then
+      echo "[fusion] Embedded Redis exited during startup" >&2
+      cleanup
+      exit 1
+    fi
+    r=$((r + 1))
+    sleep 0.5
+  done
+  if ! redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
+    echo "[fusion] Embedded Redis failed to respond within 10s" >&2
+    cleanup
+    exit 1
+  fi
+fi
 
 echo "[fusion] Starting akiralereal/iptv on 127.0.0.1:${IPTV_PORT}..."
 (cd /iptv && ulimit -c 0 && exec node app.js) &
@@ -305,8 +362,8 @@ nginx -g 'daemon off;' &
 NGINX_PID=$!
 
 while true; do
-  for pid in "$IPTV_PID" "$LUNATV_PID" "$NGINX_PID"; do
-    if ! kill -0 "$pid" 2>/dev/null; then
+  for pid in "$REDIS_PID" "$IPTV_PID" "$LUNATV_PID" "$NGINX_PID"; do
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
       echo "[fusion] Process $pid exited unexpectedly; terminating container." >&2
       cleanup
       exit 1

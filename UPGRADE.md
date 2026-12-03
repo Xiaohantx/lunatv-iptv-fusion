@@ -34,15 +34,15 @@ git merge upstream/main
 
 | 变量名 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `USERNAME` | 是（Kvrocks 模式） | `admin` | 站长用户名 |
+| `USERNAME` | 否 | `admin` | 站长用户名（内置 Redis 模式下自动默认 `admin`） |
 | `PASSWORD` | 是 | - | 登录密码 |
-| `NEXT_PUBLIC_STORAGE_TYPE` | 推荐 `kvrocks` | `localstorage` | 设为 `kvrocks` 以启用完整管理后台、网页直播与多端同步 |
-| `KVROCKS_URL` | `kvrocks` 模式必填 | - | 例如 `redis://kvrocks.zenavo.internal:6666` |
+| `NEXT_PUBLIC_STORAGE_TYPE` | 否 | 自动启用内置 `redis` | 留空且未配置外部库时自动启动内置轻量 Redis（`redis://127.0.0.1:6379`）；也可手动设为 `kvrocks` / `redis` / `upstash` / `localstorage` |
+| `KVROCKS_URL` / `REDIS_URL` | 外部存储模式必填 | - | 如 `redis://kvrocks:6666`，填写后将自动切换为连接外部数据库 |
+| `EMBEDDED_REDIS` | 否 | `1` | 设为 `0` 可禁用内置 Redis |
 | `NEXT_PUBLIC_SITE_NAME` | 否 | `LunaTV` | 站点标题与 PWA 名称 |
 | `IPTV_PASS` | 推荐 | 空 | 启用后可通过 `/<IPTV_PASS>/admin` 访问 IPTV 独立管理后台（裸 `/admin` 永远归 LunaTV 管理面板所有） |
 | `mhost` / `PUBLIC_URL` | 否 | 自动识别请求头 | 留空时：站内播放走 `127.0.0.1` 零延迟回环，外部播放器按 HTTPS 请求头自动拼接域名 |
 | `PORT` | 否 | `8080` | 对外暴露的统一端口 |
 
-持久化挂载目录：
-- `lunatv-fusion`：`/iptv/data`
-- `kvrocks`：`/var/lib/kvrocks`
+持久化挂载目录（仅需 1 个卷）：
+- `lunatv-fusion`：`/iptv/data`（同时存放 IPTV 缓存数据与内置 Redis AOF 持久化目录 `/iptv/data/redis`）

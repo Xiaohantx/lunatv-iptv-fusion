@@ -24,7 +24,7 @@ RUN pnpm run build
 # ---- Stage 3: Combine with official akiralereal/iptv runtime ----
 FROM akiralereal/iptv:${IPTV_TAG} AS runner
 
-RUN apk add --no-cache nginx \
+RUN apk add --no-cache nginx redis \
     && mkdir -p /app/lunatv /app/fusion /run/nginx /var/lib/nginx/tmp
 
 ENV NODE_ENV=production
