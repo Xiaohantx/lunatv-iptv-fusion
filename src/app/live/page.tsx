@@ -50,6 +50,21 @@ interface LiveSource {
 }
 
 function LivePageClient() {
+  const isBrowserDirectSafe = (u: string) =>
+    /^https:\/\//i.test(u) &&
+    !/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(u);
+
+  const getLiveDirectConnect = () => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('liveDirectConnect') !== 'false';
+  };
+
+  const getLogoSrc = (logo: string, sourceKey?: string) => {
+    if (!logo) return '';
+    if (isBrowserDirectSafe(logo)) return logo;
+    return `/api/proxy/logo?url=${encodeURIComponent(logo)}&source=${sourceKey || ''}`;
+  };
+
   // -----------------------------------------------------------------------------
   // 状态变量（State）
   // -----------------------------------------------------------------------------
@@ -672,7 +687,7 @@ function LivePageClient() {
             title: currentChannelRef.current.name,
             source_name: currentSourceRef.current.name,
             year: '',
-            cover: `/api/proxy/logo?url=${encodeURIComponent(currentChannelRef.current.logo)}&source=${currentSourceRef.current.key}`,
+            cover: getLogoSrc(currentChannelRef.current.logo, currentSourceRef.current.key),
             total_episodes: 1,
             save_time: Date.now(),
             search_title: '',
@@ -766,34 +781,25 @@ function LivePageClient() {
       super(config);
       const load = this.load.bind(this);
       this.load = function (context: any, config: any, callbacks: any) {
-        // 所有的请求都带一个 source 参数
-        // 代理返回的播放列表使用站内相对地址，这里补上 origin 再解析
+        // 仅对站内 /api/proxy/* 请求附带 moontv-source 和 allowCORS，绝不篡改第三方 CDN 签名链接
         try {
           const url = new URL(context.url, window.location.origin);
-          url.searchParams.set('moontv-source', currentSourceRef.current?.key || '');
-          context.url = url.toString();
+          if (
+            url.origin === window.location.origin &&
+            url.pathname.startsWith('/api/proxy/')
+          ) {
+            url.searchParams.set('moontv-source', currentSourceRef.current?.key || '');
+            if (
+              ((context as any).type === 'manifest' ||
+                (context as any).type === 'level') &&
+              getLiveDirectConnect()
+            ) {
+              url.searchParams.set('allowCORS', 'true');
+            }
+            context.url = url.toString();
+          }
         } catch (error) {
           // ignore
-        }
-        // 拦截manifest和level请求
-        if (
-          (context as any).type === 'manifest' ||
-          (context as any).type === 'level'
-        ) {
-          // 判断是否浏览器直连
-          const isLiveDirectConnectStr = localStorage.getItem('liveDirectConnect');
-          const isLiveDirectConnect = isLiveDirectConnectStr === 'true';
-          if (isLiveDirectConnect) {
-            // 浏览器直连，使用 URL 对象处理参数
-            try {
-              const url = new URL(context.url, window.location.origin);
-              url.searchParams.set('allowCORS', 'true');
-              context.url = url.toString();
-            } catch (error) {
-              // 如果 URL 解析失败，回退到字符串拼接
-              context.url = context.url + '&allowCORS=true';
-            }
-          }
         }
         // 执行原始load方法
         load(context, config, callbacks);
@@ -845,7 +851,7 @@ function LivePageClient() {
               hls.destroy();
               setIsVideoLoading(false);
               setUnsupportedType('unavailable');
-              setUnsupportedMessage('当前频道播放流加载失败或受地区限制，请尝试切换其他频道');
+              setUnsupportedMessage('当前频道播放流加载失败或受地区/跨域限制，请尝试切换其他频道，或可在右上角「本地设置」关闭浏览器直连以走服务端代理');
             }
             break;
           case Hls.ErrorTypes.MEDIA_ERROR:
@@ -880,30 +886,50 @@ function LivePageClient() {
         cleanupPlayer();
       }
 
-      // precheck type
+      const directMode = getLiveDirectConnect();
       let type = 'm3u8';
-      let message: string | null = null;
-      const precheckUrl = `/api/live/precheck?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
-      const precheckResponse = await fetch(precheckUrl);
-      if (!precheckResponse.ok) {
-        console.error('预检查失败:', precheckResponse.statusText);
-        setUnsupportedType('unavailable');
-        setUnsupportedMessage('频道预检失败，请尝试切换其他频道');
-        setIsVideoLoading(false);
-        return;
-      }
-      const precheckResult = await precheckResponse.json();
-      if (precheckResult.success) {
-        type = precheckResult.type;
-        message = precheckResult.message || null;
-      }
+      let targetUrl = '';
 
-      // 如果不是 m3u8 类型，设置不支持的类型并返回
-      if (type !== 'm3u8') {
-        setUnsupportedMessage(message);
-        setUnsupportedType(type);
-        setIsVideoLoading(false);
-        return;
+      if (directMode && isBrowserDirectSafe(videoUrl)) {
+        if (/\.mp4(\?|$)/i.test(videoUrl)) {
+          setUnsupportedMessage(null);
+          setUnsupportedType('mp4');
+          setIsVideoLoading(false);
+          return;
+        }
+        if (/\.flv(\?|$)/i.test(videoUrl)) {
+          setUnsupportedMessage(null);
+          setUnsupportedType('flv');
+          setIsVideoLoading(false);
+          return;
+        }
+        targetUrl = videoUrl;
+      } else {
+        // precheck type
+        let message: string | null = null;
+        const precheckUrl = `/api/live/precheck?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
+        const precheckResponse = await fetch(precheckUrl);
+        if (!precheckResponse.ok) {
+          console.error('预检查失败:', precheckResponse.statusText);
+          setUnsupportedType('unavailable');
+          setUnsupportedMessage('频道预检失败，请尝试切换其他频道');
+          setIsVideoLoading(false);
+          return;
+        }
+        const precheckResult = await precheckResponse.json();
+        if (precheckResult.success) {
+          type = precheckResult.type;
+          message = precheckResult.message || null;
+        }
+
+        // 如果不是 m3u8 类型，设置不支持的类型并返回
+        if (type !== 'm3u8') {
+          setUnsupportedMessage(message);
+          setUnsupportedType(type);
+          setIsVideoLoading(false);
+          return;
+        }
+        targetUrl = `/api/proxy/m3u8?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
       }
 
       // 重置不支持的类型
@@ -911,7 +937,6 @@ function LivePageClient() {
       setUnsupportedMessage(null);
 
       const customType = { m3u8: m3u8Loader };
-      const targetUrl = `/api/proxy/m3u8?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
       try {
         // 创建新的播放器实例
         Artplayer.USE_RAF = false;
@@ -920,9 +945,7 @@ function LivePageClient() {
         artPlayerRef.current = new Artplayer({
           container: artRef.current,
           url: targetUrl,
-          poster: currentChannel.logo
-            ? `/api/proxy/logo?url=${encodeURIComponent(currentChannel.logo)}&source=${currentSourceRef.current?.key || ''}`
-            : '',
+          poster: getLogoSrc(currentChannel.logo, currentSourceRef.current?.key),
           volume: 0.7,
           isLive: true, // 设置为直播模式
           muted: false,
@@ -1460,10 +1483,11 @@ function LivePageClient() {
                                 <div className='w-10 h-10 bg-gray-300 dark:bg-gray-700 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden'>
                                   {channel.logo ? (
                                     <img
-                                      src={`/api/proxy/logo?url=${encodeURIComponent(channel.logo)}&source=${currentSource?.key || ''}`}
+                                      src={getLogoSrc(channel.logo, currentSource?.key)}
                                       alt={channel.name}
                                       className='w-full h-full rounded object-contain'
                                       loading="lazy"
+                                      referrerPolicy="no-referrer"
                                     />
                                   ) : (
                                     <Tv className='w-5 h-5 text-gray-500' />
