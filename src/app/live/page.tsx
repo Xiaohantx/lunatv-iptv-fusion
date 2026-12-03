@@ -85,6 +85,7 @@ function LivePageClient() {
   const [videoUrl, setVideoUrl] = useState('');
   const [isVideoLoading, setIsVideoLoading] = useState(false);
   const [unsupportedType, setUnsupportedType] = useState<string | null>(null);
+  const [unsupportedMessage, setUnsupportedMessage] = useState<string | null>(null);
 
   // 切换直播源状态
   const [isSwitchingSource, setIsSwitchingSource] = useState(false);
@@ -433,6 +434,7 @@ function LivePageClient() {
 
       // 重置不支持的类型状态
       setUnsupportedType(null);
+    setUnsupportedMessage(null);
 
       // 清空节目单信息
       setEpgData(null);
@@ -460,6 +462,7 @@ function LivePageClient() {
 
     // 重置不支持的类型状态
     setUnsupportedType(null);
+    setUnsupportedMessage(null);
 
     setCurrentChannel(channel);
     setVideoUrl(channel.url);
@@ -550,6 +553,7 @@ function LivePageClient() {
   const cleanupPlayer = () => {
     // 重置不支持的类型状态
     setUnsupportedType(null);
+    setUnsupportedMessage(null);
 
     if (artPlayerRef.current) {
       try {
@@ -827,19 +831,29 @@ function LivePageClient() {
     hls.attachMedia(video);
     video.hls = hls;
 
+    let networkRetries = 0;
     hls.on(Hls.Events.ERROR, function (event: any, data: any) {
       console.error('HLS Error:', event, data);
 
       if (data.fatal) {
         switch (data.type) {
           case Hls.ErrorTypes.NETWORK_ERROR:
-            hls.startLoad();
+            if (networkRetries < 2) {
+              networkRetries += 1;
+              hls.startLoad();
+            } else {
+              hls.destroy();
+              setIsVideoLoading(false);
+              setUnsupportedType('unavailable');
+              setUnsupportedMessage('当前频道播放流加载失败或受地区限制，请尝试切换其他频道');
+            }
             break;
           case Hls.ErrorTypes.MEDIA_ERROR:
-            // hls.recoverMediaError();
-            break;
           default:
             hls.destroy();
+            setIsVideoLoading(false);
+            setUnsupportedType('unavailable');
+            setUnsupportedMessage('当前频道流格式解析失败或暂不可用，请尝试切换其他频道');
             break;
         }
       }
@@ -868,19 +882,25 @@ function LivePageClient() {
 
       // precheck type
       let type = 'm3u8';
+      let message: string | null = null;
       const precheckUrl = `/api/live/precheck?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
       const precheckResponse = await fetch(precheckUrl);
       if (!precheckResponse.ok) {
         console.error('预检查失败:', precheckResponse.statusText);
+        setUnsupportedType('unavailable');
+        setUnsupportedMessage('频道预检失败，请尝试切换其他频道');
+        setIsVideoLoading(false);
         return;
       }
       const precheckResult = await precheckResponse.json();
       if (precheckResult.success) {
         type = precheckResult.type;
+        message = precheckResult.message || null;
       }
 
       // 如果不是 m3u8 类型，设置不支持的类型并返回
       if (type !== 'm3u8') {
+        setUnsupportedMessage(message);
         setUnsupportedType(type);
         setIsVideoLoading(false);
         return;
@@ -888,6 +908,7 @@ function LivePageClient() {
 
       // 重置不支持的类型
       setUnsupportedType(null);
+      setUnsupportedMessage(null);
 
       const customType = { m3u8: m3u8Loader };
       const targetUrl = `/api/proxy/m3u8?url=${encodeURIComponent(videoUrl)}&moontv-source=${currentSourceRef.current?.key || ''}`;
@@ -899,7 +920,9 @@ function LivePageClient() {
         artPlayerRef.current = new Artplayer({
           container: artRef.current,
           url: targetUrl,
-          poster: currentChannel.logo,
+          poster: currentChannel.logo
+            ? `/api/proxy/logo?url=${encodeURIComponent(currentChannel.logo)}&source=${currentSourceRef.current?.key || ''}`
+            : '',
           volume: 0.7,
           isLive: true, // 设置为直播模式
           muted: false,
@@ -1261,18 +1284,30 @@ function LivePageClient() {
                       </div>
                       <div className='space-y-4'>
                         <h3 className='text-xl font-semibold text-white'>
-                          暂不支持的直播流类型
+                          {unsupportedType === 'unavailable'
+                            ? '当前频道暂不可播放'
+                            : '暂不支持的直播流类型'}
                         </h3>
                         <div className='bg-orange-500/20 border border-orange-500/30 rounded-lg p-4'>
-                          <p className='text-orange-300 font-medium'>
-                            当前频道直播流类型：<span className='text-white font-bold'>{unsupportedType.toUpperCase()}</span>
-                          </p>
-                          <p className='text-sm text-orange-200 mt-2'>
-                            目前仅支持 M3U8 格式的直播流
-                          </p>
+                          {unsupportedType === 'unavailable' ? (
+                            <p className='text-orange-200 font-medium break-words'>
+                              {unsupportedMessage || '该频道在当前服务器地区受版权限制或流已失效'}
+                            </p>
+                          ) : (
+                            <>
+                              <p className='text-orange-300 font-medium'>
+                                当前频道直播流类型：<span className='text-white font-bold'>{unsupportedType.toUpperCase()}</span>
+                              </p>
+                              <p className='text-sm text-orange-200 mt-2'>
+                                目前仅支持 M3U8 格式的直播流
+                              </p>
+                            </>
+                          )}
                         </div>
                         <p className='text-sm text-gray-300'>
-                          请尝试其他频道
+                          {unsupportedType === 'unavailable'
+                            ? '请切换其他频道（海外节点推荐优先观看「央视频」或地方/国际分组）'
+                            : '请尝试其他频道'}
                         </p>
                       </div>
                     </div>

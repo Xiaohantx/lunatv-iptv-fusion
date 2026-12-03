@@ -37,15 +37,41 @@ export async function GET(request: NextRequest) {
     }
 
     const contentType = response.headers.get('Content-Type');
-    if (response.body) {
-      response.body.cancel();
-    }
-    if (contentType?.includes('video/mp4')) {
+    const ct = (contentType || '').toLowerCase();
+    if (ct.includes('video/mp4')) {
+      response.body?.cancel();
       return NextResponse.json({ success: true, type: 'mp4' }, { status: 200 });
     }
-    if (contentType?.includes('video/x-flv')) {
+    if (ct.includes('video/x-flv')) {
+      response.body?.cancel();
       return NextResponse.json({ success: true, type: 'flv' }, { status: 200 });
     }
+    if (ct.includes('application/json') || ct.includes('text/html')) {
+      const bodyText = (await response.text()).trim();
+      return NextResponse.json(
+        {
+          success: true,
+          type: 'unavailable',
+          message: bodyText.slice(0, 160) || '上游频道暂不可播放',
+        },
+        { status: 200 }
+      );
+    }
+    if (ct.includes('text/plain')) {
+      const bodyText = (await response.text()).trim();
+      if (!bodyText.includes('#EXTM3U')) {
+        return NextResponse.json(
+          {
+            success: true,
+            type: 'unavailable',
+            message: bodyText.slice(0, 160) || '上游频道未返回有效 M3U8 播放列表',
+          },
+          { status: 200 }
+        );
+      }
+      return NextResponse.json({ success: true, type: 'm3u8' }, { status: 200 });
+    }
+    response.body?.cancel();
     return NextResponse.json({ success: true, type: 'm3u8' }, { status: 200 });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch', message: error }, { status: 500 });

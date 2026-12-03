@@ -74,6 +74,7 @@ export async function GET(request: Request) {
     headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range');
 
     // 直接返回视频流
+    responseUsed = true;
     return new Response(response.body, {
       status: 200,
       headers,

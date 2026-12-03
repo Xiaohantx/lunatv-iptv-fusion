@@ -273,14 +273,20 @@ function parseM3U(sourceKey: string, m3uContent: string): {
     }
   }
 
-  // 将非直播流分组（如「公告」MP4 教程）排到最后，避免 /live 首屏默认命中不支持的 MP4 提示
-  const normalChannels = channels.filter(
-    (c) => c.group !== '公告' && !/\.mp4(\?|$)/i.test(c.url)
+  // 优先将「央视频」置前（海外节点可稳定播放），并将「公告」/ MP4 教程排到最后
+  const isNoticeChannel = (c: { group: string; url: string }) =>
+    c.group === '公告' || /\.mp4(\?|$)/i.test(c.url);
+  const priorityChannels = channels.filter(
+    (c) => !isNoticeChannel(c) && c.group === '央视频'
   );
-  const noticeChannels = channels.filter(
-    (c) => c.group === '公告' || /\.mp4(\?|$)/i.test(c.url)
+  const otherChannels = channels.filter(
+    (c) => !isNoticeChannel(c) && c.group !== '央视频'
   );
-  return { tvgUrl, channels: [...normalChannels, ...noticeChannels] };
+  const noticeChannels = channels.filter(isNoticeChannel);
+  return {
+    tvgUrl,
+    channels: [...priorityChannels, ...otherChannels, ...noticeChannels],
+  };
 }
 
 // utils/urlResolver.js
