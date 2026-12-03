@@ -310,7 +310,7 @@ if [ "$USE_EMBEDDED_REDIS" = "1" ]; then
     --appendonly yes \
     --appendfsync everysec \
     --save "" \
-    --maxmemory 64mb \
+    --maxmemory "${REDIS_MAXMEMORY:-32mb}" \
     --maxmemory-policy noeviction \
     --daemonize no &
   REDIS_PID=$!
@@ -336,16 +336,16 @@ if [ "$USE_EMBEDDED_REDIS" = "1" ]; then
 fi
 
 echo "[fusion] Starting akiralereal/iptv on 127.0.0.1:${IPTV_PORT}..."
-(cd /iptv && ulimit -c 0 && exec node app.js) &
+(cd /iptv && ulimit -c 0 && NODE_OPTIONS="${IPTV_NODE_OPTIONS:---max-old-space-size=160}" exec node app.js) &
 IPTV_PID=$!
 
 echo "[fusion] Starting LunaTV on 127.0.0.1:${LUNATV_PORT}..."
-(cd /app/lunatv && PORT="$LUNATV_PORT" HOSTNAME=127.0.0.1 exec node start.js) &
+(cd /app/lunatv && PORT="$LUNATV_PORT" HOSTNAME=127.0.0.1 NODE_OPTIONS="${LUNATV_NODE_OPTIONS:---max-old-space-size=192}" exec node start.js) &
 LUNATV_PID=$!
 
 i=0
 while [ "$i" -lt 40 ]; do
-  if node -e "fetch('http://127.0.0.1:${LUNATV_PORT}/login').then(()=>process.exit(0)).catch(()=>process.exit(1))" 2>/dev/null; then
+  if nc -z 127.0.0.1 "${LUNATV_PORT}" 2>/dev/null; then
     break
   fi
   if ! kill -0 "$LUNATV_PID" 2>/dev/null; then
